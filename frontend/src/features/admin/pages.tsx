@@ -373,6 +373,34 @@ export function Availability() {
 
   const clearDay = (day: string) => setSchedule((current) => ({ ...current, [day]: [] }));
 
+  const validateSchedule = (): string | null => {
+    for (const day of DAYS) {
+      const blocks = schedule[day];
+      if (!blocks || blocks.length === 0) continue;
+      
+      const b = blocks[0];
+      if (!b.start || !b.end) {
+        return `Please set both start and end times for ${day}.`;
+      }
+      if (b.start >= b.end) {
+        return `On ${day}, the start time must be less than the end time.`;
+      }
+      
+      if (b.break_start || b.break_end) {
+        if (!b.break_start || !b.break_end) {
+          return `On ${day}, both break start and break end must be set if a break is added.`;
+        }
+        if (b.break_start >= b.break_end) {
+          return `On ${day}, the break start time must be less than the break end time.`;
+        }
+        if (b.break_start < b.start || b.break_end > b.end) {
+          return `On ${day}, the break duration must be inside the start and end times.`;
+        }
+      }
+    }
+    return null;
+  };
+
   const run = async (action: () => Promise<string>) => {
     setBusy(true);
     setError("");
@@ -386,13 +414,26 @@ export function Availability() {
     }
   };
 
-  const saveTemplate = () =>
+  const saveTemplate = () => {
+    const errorMsg = validateSchedule();
+    if (errorMsg) {
+      setError(errorMsg);
+      setSuccess("");
+      return;
+    }
     run(async () => {
       await adminApi.updateDoctorClinicHours(doctorId, clinicId, schedule);
       return "Weekly hours saved. Generate slots below to open them for booking.";
     });
+  };
 
-  const generateSlots = () =>
+  const generateSlots = () => {
+    const errorMsg = validateSchedule();
+    if (errorMsg) {
+      setError(errorMsg);
+      setSuccess("");
+      return;
+    }
     run(async () => {
       const today = new Date();
       const from = today.toISOString().split("T")[0];
