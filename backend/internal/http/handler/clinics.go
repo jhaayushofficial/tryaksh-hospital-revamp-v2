@@ -99,7 +99,29 @@ func (h *Clinics) Update(w http.ResponseWriter, r *http.Request) {
 
 	clinic, err := h.q.UpdateClinic(ctx, req)
 	if err != nil {
-		if err.Error() == "no rows in result set" {
+		if errors.Is(err, pgx.ErrNoRows) {
+			response.NotFound(w, "clinic not found")
+			return
+		}
+		response.InternalServerError(w, r, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, clinic)
+}
+
+// Delete soft-deletes a clinic by setting active to false.
+func (h *Clinics) Delete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.BadRequest(w, "invalid clinic id")
+		return
+	}
+
+	clinic, err := h.q.DeactivateClinic(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
 			response.NotFound(w, "clinic not found")
 			return
 		}

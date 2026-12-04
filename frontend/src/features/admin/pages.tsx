@@ -66,13 +66,19 @@ export function Dashboard() {
   );
 }
 
-/** Shared shape for the two near-identical "list plus add form" screens. */
+/** Shared shape for the two near-identical "list plus add/edit form" screens. */
 interface DirectoryConfig<T> {
   title: string;
+  singular: string;
   subtitle: string;
-  fields: { key: string; label: string; placeholder?: string; type?: string }[];
+  fields: { key: string; label: string; placeholder?: string; type?: string; required?: boolean }[];
   load: () => Promise<T[]>;
   create: (values: Record<string, string>) => Promise<unknown>;
+  update: (id: string, values: Record<string, string>) => Promise<unknown>;
+  remove: (id: string) => Promise<unknown>;
+  restore: (id: string) => Promise<unknown>;
+  toValues: (item: T) => Record<string, string>;
+  isActive: (item: T) => boolean;
   primary: (item: T) => string;
   secondary: (item: T) => string;
 }
@@ -80,8 +86,11 @@ interface DirectoryConfig<T> {
 function Directory<T extends { id: string }>({ config }: { config: DirectoryConfig<T> }) {
   const [items, setItems] = useState<T[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
@@ -96,22 +105,56 @@ function Directory<T extends { id: string }>({ config }: { config: DirectoryConf
     load();
   }, [load]);
 
+  const cancelEdit = () => {
+    setEditingId(null);
+    setValues({});
+  };
+
+  const startEdit = (item: T) => {
+    setError("");
+    setConfirmDeleteId(null);
+    setEditingId(item.id);
+    setValues(config.toValues(item));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const submit = async () => {
     setError("");
     setSaving(true);
     try {
-      await config.create(values);
-      setValues({});
+      // Reuse the same form for both creating a new record and editing an existing one
+      if (editingId) {
+        await config.update(editingId, values);
+      } else {
+        await config.create(values);
+      }
+      cancelEdit();
       await load();
     } catch (cause) {
-      setError(report(`failed to create ${config.title.toLowerCase()}`, cause));
+      const action = editingId ? "update" : "create";
+      setError(report(`failed to ${action} ${config.singular}`, cause));
     } finally {
       setSaving(false);
     }
   };
 
-  const required = config.fields.map((field) => field.key);
-  const complete = required.every((key) => values[key]?.trim());
+  const toggleStatus = async (item: T, action: "remove" | "restore") => {
+    setError("");
+    setBusyId(item.id);
+    try {
+      await config[action](item.id);
+      if (editingId === item.id) cancelEdit();
+      setConfirmDeleteId(null);
+      await load();
+    } catch (cause) {
+      setError(report(`failed to ${action} ${config.singular}`, cause));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const requiredFields = config.fields.filter((field) => field.required !== false);
+  const complete = requiredFields.every((field) => values[field.key]?.trim());
 
   return (
     <div className="p-6 md:p-8">
@@ -119,7 +162,9 @@ function Directory<T extends { id: string }>({ config }: { config: DirectoryConf
       {error && <Alert>{error}</Alert>}
 
       <Card className="mb-8 p-5">
-        <h2 className="mb-4 text-base font-medium text-navy">Add {config.title.toLowerCase()}</h2>
+        <h2 className="mb-4 text-base font-medium text-navy">
+          {editingId ? `Edit ${config.singular}` : `Add ${config.singular}`}
+        </h2>
         <div className="grid gap-x-4 sm:grid-cols-2">
           {config.fields.map((field) => (
             <Field
@@ -134,9 +179,16 @@ function Directory<T extends { id: string }>({ config }: { config: DirectoryConf
             />
           ))}
         </div>
-        <Button variant="secondary" loading={saving} disabled={!complete} onClick={submit}>
-          Add
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" loading={saving} disabled={!complete} onClick={submit}>
+            {editingId ? "Save changes" : "Add"}
+          </Button>
+          {editingId && (
+            <Button variant="ghost" disabled={saving} onClick={cancelEdit}>
+              Cancel
+            </Button>
+          )}
+        </div>
       </Card>
 
       {loading ? (
@@ -145,12 +197,73 @@ function Directory<T extends { id: string }>({ config }: { config: DirectoryConf
         <EmptyState title={`No ${config.title.toLowerCase()} yet`} hint="Add the first one above." />
       ) : (
         <ul className="space-y-2.5">
-          {items.map((item) => (
-            <Card as="li" key={item.id} className="px-4 py-3.5">
-              <p className="text-sm font-medium text-navy">{config.primary(item)}</p>
-              <p className="mt-0.5 text-xs text-ink-mute">{config.secondary(item)}</p>
-            </Card>
-          ))}
+          {items.map((item) => {
+            const active = config.isActive(item);
+            const confirming = confirmDeleteId === item.id;
+            const busy = busyId === item.id;
+
+            return (
+              <Card
+                as="li"
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-medium text-navy">
+                    <span>{config.primary(item)}</span>
+                    {!active && (
+                      <span className="rounded bg-paper-sunk px-2 py-0.5 text-[11px] font-medium text-ink-mute">
+                        Inactive
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-mute">{config.secondary(item)}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => startEdit(item)}>
+                    Edit
+                  </Button>
+                  {active ? (
+                    confirming ? (
+                      <>
+                        <Button
+                          variant="danger"
+                          loading={busy}
+                          onClick={() => toggleStatus(item, "remove")}
+                        >
+                          Confirm delete
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteId(item.id)}
+                      >
+                        Delete
+                      </Button>
+                    )
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      loading={busy}
+                      onClick={() => toggleStatus(item, "restore")}
+                    >
+                      Activate
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -159,7 +272,8 @@ function Directory<T extends { id: string }>({ config }: { config: DirectoryConf
 
 const DOCTORS_CONFIG: DirectoryConfig<Doctor> = {
   title: "Doctors",
-  subtitle: "Doctors patients can book. Adding one here puts them on the website immediately.",
+  singular: "doctor",
+  subtitle: "Doctors patients can book. Adding or editing one updates the website immediately.",
   fields: [
     { key: "name", label: "Name", placeholder: "Dr. Shankar Mishra" },
     { key: "slug", label: "URL slug", placeholder: "dr-shankar-mishra" },
@@ -179,17 +293,38 @@ const DOCTORS_CONFIG: DirectoryConfig<Doctor> = {
       bio: values.bio,
       active: true,
     }),
+  update: (id, values) =>
+    adminApi.updateDoctor(id, {
+      slug: values.slug,
+      name: values.name,
+      qualification: values.qualification,
+      specialization: values.specialization,
+      experience_years: Number(values.experience_years) || 0,
+      bio: values.bio,
+    }),
+  remove: adminApi.deleteDoctor,
+  restore: (id) => adminApi.updateDoctor(id, { active: true }),
+  toValues: (doctor) => ({
+    name: doctor.name,
+    slug: doctor.slug,
+    qualification: doctor.qualification ?? "",
+    specialization: doctor.specialization ?? "",
+    experience_years: String(doctor.experience_years ?? 0),
+    bio: doctor.bio ?? "",
+  }),
+  isActive: (doctor) => doctor.active,
   primary: (doctor) => doctor.name,
   secondary: (doctor) => [doctor.specialization, doctor.slug].filter(Boolean).join(" · "),
 };
 
 const CLINICS_CONFIG: DirectoryConfig<Clinic> = {
   title: "Clinics",
+  singular: "clinic",
   subtitle: "Locations a patient can choose when booking.",
   fields: [
     { key: "name", label: "Name", placeholder: "Tryaksh Laxmisagar" },
     { key: "slug", label: "URL slug", placeholder: "laxmisagar" },
-    { key: "address", label: "Address", placeholder: "Road No 3, Laxmisagar" },
+    { key: "address", label: "Address", placeholder: "Laxmisagar, Road No 3" },
     { key: "phone", label: "Phone", placeholder: "+91 92293 33922" },
   ],
   load: adminApi.fetchAllClinics,
@@ -201,6 +336,22 @@ const CLINICS_CONFIG: DirectoryConfig<Clinic> = {
       phone: values.phone,
       active: true,
     }),
+  update: (id, values) =>
+    adminApi.updateClinic(id, {
+      slug: values.slug,
+      name: values.name,
+      address: values.address,
+      phone: values.phone,
+    }),
+  remove: adminApi.deleteClinic,
+  restore: (id) => adminApi.updateClinic(id, { active: true }),
+  toValues: (clinic) => ({
+    name: clinic.name,
+    slug: clinic.slug,
+    address: clinic.address ?? "",
+    phone: clinic.phone ?? "",
+  }),
+  isActive: (clinic) => clinic.active,
   primary: (clinic) => clinic.name,
   secondary: (clinic) => clinic.address ?? clinic.slug,
 };
@@ -449,6 +600,7 @@ export function Availability() {
       );
       return `Opened ${created_blocks} new blocks for the next ${GENERATE_DAYS} days.`;
     });
+  };
 
   return (
     <div className="p-6 pb-20 md:p-8">
@@ -470,7 +622,7 @@ export function Availability() {
           >
             {doctors.map((doctor) => (
               <option key={doctor.id} value={doctor.id}>
-                {doctor.name}
+                {doctor.name}{doctor.active ? "" : " (Inactive)"}
               </option>
             ))}
           </select>
@@ -484,7 +636,7 @@ export function Availability() {
           >
             {clinics.map((clinic) => (
               <option key={clinic.id} value={clinic.id}>
-                {clinic.name}
+                {clinic.name}{clinic.active ? "" : " (Inactive)"}
               </option>
             ))}
           </select>

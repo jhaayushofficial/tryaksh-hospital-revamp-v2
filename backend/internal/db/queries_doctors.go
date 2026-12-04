@@ -226,3 +226,32 @@ func (q *Queries) UpdateDoctor(ctx context.Context, arg UpdateDoctorParams) (Doc
 	)
 	return i, err
 }
+
+
+// DeactivateDoctor soft-deletes a doctor so linked appointments remain intact.
+const deactivateDoctor = `-- name: DeactivateDoctor :one
+UPDATE doctors SET
+    active = false,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, slug, name, qualification, specialization, experience_years, bio, photo_url, active, created_at, updated_at
+`
+
+func (q *Queries) DeactivateDoctor(ctx context.Context, id uuid.UUID) (Doctor, error) {
+	row := q.db().QueryRow(ctx, deactivateDoctor, id)
+	var i Doctor
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Qualification,
+		&i.Specialization,
+		&i.ExperienceYears,
+		&i.Bio,
+		&i.PhotoURL,
+		&i.Active,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

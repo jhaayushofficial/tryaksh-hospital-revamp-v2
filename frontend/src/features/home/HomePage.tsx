@@ -1,6 +1,6 @@
 import { ChevronRight, Clock, MapPin, ShieldCheck } from "lucide-react";
 import type { Doctor } from "../../lib/types";
-import { CLINIC, RESIDENT_DOCTORS } from "../../lib/clinic";
+import { CLINIC, FOUNDING_MEMBERS, RESIDENT_DOCTORS, type DoctorProfile } from "../../lib/clinic";
 import { Button, Card, EmptyState, Eyebrow, Spinner } from "../../components/ui";
 import { PhotoRail } from "./PhotoRail";
 import { DoctorAvatar } from "../booking/DoctorAvatar";
@@ -14,8 +14,66 @@ interface HomePageProps {
 const FACTS = [
   { Icon: Clock, text: "Open 24 hours, every day" },
   { Icon: MapPin, text: CLINIC.address },
-  { Icon: ShieldCheck, text: "In-house laboratory and imaging" },
+  // Removed imaging per clinic services update
+  { Icon: ShieldCheck, text: "In-house laboratory" },
 ];
+
+function DoctorProfileCard({ doctor }: { doctor: DoctorProfile }) {
+  return (
+    // Responsive width keeps 1 column on phones, 2 on tablets, and centered fixed-width cards on desktop
+    <Card as="li" className="flex w-full max-w-sm flex-col overflow-hidden sm:w-[calc(50%-0.75rem)] lg:w-[340px]">
+      <img
+        src={doctor.photo}
+        alt={doctor.nameLatin}
+        loading="lazy"
+        className="aspect-[4/5] w-full bg-paper-sunk object-cover"
+      />
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="font-deva text-lg leading-snug font-bold text-navy">{doctor.name}</h3>
+        <p className="mt-0.5 text-xs text-ink-mute">{doctor.nameLatin}</p>
+
+        <p className="mt-3 font-deva text-sm font-medium text-red-deep">{doctor.role}</p>
+        <p className="text-xs text-ink-mute">{doctor.roleLatin}</p>
+
+        <ul className="mt-auto space-y-0.5 pt-4 font-deva text-sm text-ink-soft">
+          {doctor.credentials.map((credential) => (
+            <li key={credential}>{credential}</li>
+          ))}
+        </ul>
+      </div>
+    </Card>
+  );
+}
+
+function DoctorSection({
+  en,
+  hi,
+  title,
+  doctors,
+  className,
+}: {
+  en: string;
+  hi: string;
+  title: string;
+  doctors: readonly DoctorProfile[];
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <div className="mb-10 flex flex-col items-center text-center">
+        <Eyebrow en={en} hi={hi} />
+        <h2 className="mt-2 text-2xl md:text-3xl">{title}</h2>
+      </div>
+
+      {/* Flex-wrap centers 1, 2, or 3 cards evenly across all screen sizes */}
+      <ul className="flex flex-wrap justify-center gap-6">
+        {doctors.map((doctor) => (
+          <DoctorProfileCard key={doctor.nameLatin} doctor={doctor} />
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function HomePage({ doctors, loading, onPickDoctor }: HomePageProps) {
   return (
@@ -110,36 +168,15 @@ export function HomePage({ doctors, loading, onPickDoctor }: HomePageProps) {
       <PhotoRail />
 
       <section className="mx-auto max-w-6xl px-5 py-16">
-        <Eyebrow en="Our doctors" hi="हमारे चिकित्सक" />
-        <h2 className="mt-2 mb-10 text-2xl md:text-3xl">Who you will see</h2>
-
-        <ul className="grid gap-6 md:grid-cols-3">
-          {RESIDENT_DOCTORS.map((doctor) => (
-            <Card as="li" key={doctor.nameLatin} className="flex flex-col overflow-hidden">
-              <img
-                src={doctor.photo}
-                alt={doctor.nameLatin}
-                loading="lazy"
-                className="aspect-[4/5] w-full bg-paper-sunk object-cover"
-              />
-              <div className="flex flex-1 flex-col p-5">
-                <h3 className="font-deva text-lg leading-snug font-bold text-navy">
-                  {doctor.name}
-                </h3>
-                <p className="mt-0.5 text-xs text-ink-mute">{doctor.nameLatin}</p>
-
-                <p className="mt-3 font-deva text-sm font-medium text-red-deep">{doctor.role}</p>
-                <p className="text-xs text-ink-mute">{doctor.roleLatin}</p>
-
-                <ul className="mt-auto space-y-0.5 pt-4 font-deva text-sm text-ink-soft">
-                  {doctor.credentials.map((credential) => (
-                    <li key={credential}>{credential}</li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
-          ))}
-        </ul>
+        <DoctorSection en="Our doctors" hi="हमारे चिकित्सक" title="Who you will see" doctors={RESIDENT_DOCTORS} />
+        {/* Separate Founding Member category for Dr. Pashupati Mishra */}
+        <DoctorSection
+          en="Founding Member"
+          hi="संस्थापक सदस्य"
+          title="Our founder"
+          doctors={FOUNDING_MEMBERS}
+          className="mt-16 border-t border-line pt-14"
+        />
       </section>
 
       {/* On a phone the two things a patient came for stay in reach. */}

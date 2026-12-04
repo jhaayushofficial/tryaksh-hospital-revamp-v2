@@ -143,13 +143,14 @@ export function SlotStep({
                     aria-pressed={isChosen}
                     aria-label={`${formatTime(slot.start)}${isBooked ? ", already booked" : ""}`}
                     className={cx(
-                      "tabular w-full rounded-lg border py-2.5 text-sm transition-colors",
+                      "tabular w-full rounded-lg border px-1 py-2.5 text-sm transition-colors",
                       isBooked && "cursor-not-allowed border-line bg-paper-sunk text-ink-mute line-through",
                       !isBooked && isChosen && "border-red bg-red-tint text-red-deep",
                       !isBooked && !isChosen && "border-line bg-white text-navy hover:border-navy",
                     )}
                   >
-                    {slot.start}
+                    {/* Display slot time in 12-hour clock with A.M./P.M. */}
+                    {formatTime(slot.start)}
                   </button>
                 </li>
               );

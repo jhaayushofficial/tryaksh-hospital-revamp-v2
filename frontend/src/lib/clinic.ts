@@ -7,7 +7,8 @@ export const CLINIC = {
   nameFull: "Tryaksh Hospital & Diagnostics",
   nameDeva: "त्र्यक्ष अस्पताल",
   city: "Darbhanga",
-  address: "Road No 3, Laxmisagar, Darbhanga, Bihar",
+  // Updated street-locality order to match clinic address format
+  address: "Laxmisagar, Road No 3, Darbhanga, Bihar",
   phoneDisplay: "922 9333 922",
   phoneHref: "tel:+919229333922",
   whatsappHref: "https://wa.me/919229333922",
@@ -35,11 +36,7 @@ export const GALLERY = [
     title: "Operating theatre",
     caption: "Dr. Mahima Mishra performing a procedure.",
   },
-  {
-    src: "https://res.cloudinary.com/w5nagizy/image/upload/v1788730018/Dr_Mahima_OPD.jpg",
-    title: "Consultation",
-    caption: "Unhurried appointments, one patient at a time.",
-  },
+  // Consultation card removed per clinic photo selection update
   {
     src: "https://res.cloudinary.com/w5nagizy/image/upload/v1788730017/Dr.Mahima_Picwithpatient.jpg",
     title: "Follow-up care",
@@ -47,11 +44,17 @@ export const GALLERY = [
   },
 ] as const;
 
-/**
- * The three resident doctors. Their credentials are written in Devanagari
- * because that is how they are given, and how most patients here read them.
- */
-export const RESIDENT_DOCTORS = [
+export interface DoctorProfile {
+  photo: string;
+  name: string;
+  nameLatin: string;
+  role: string;
+  roleLatin: string;
+  credentials: readonly string[];
+}
+
+/** Founding member displayed in its own section on the home page. */
+export const FOUNDING_MEMBERS: readonly DoctorProfile[] = [
   {
     photo:
       "https://res.cloudinary.com/w5nagizy/image/upload/v1788728660/Dr.PashupatiMishra.png",
@@ -61,6 +64,13 @@ export const RESIDENT_DOCTORS = [
     roleLatin: "Senior consultant physician",
     credentials: ["एमबीबीएस (डीएमसीएच)", "डी सी पी (डीएमसीएच)"],
   },
+];
+
+/**
+ * The resident doctors. Their credentials are written in Devanagari
+ * because that is how they are given, and how most patients here read them.
+ */
+export const RESIDENT_DOCTORS: readonly DoctorProfile[] = [
   {
     photo:
       "https://res.cloudinary.com/w5nagizy/image/upload/v1788728756/Dr.ShankarMishra.png",
@@ -79,4 +89,4 @@ export const RESIDENT_DOCTORS = [
     roleLatin: "Obstetrician & gynaecologist",
     credentials: ["एमबीबीएस (पीएमसीएच पटना)", "एम.एस. (पीएमसीएच पटना)"],
   },
-] as const;
+];

@@ -12,7 +12,7 @@ VALUES
         'shankar',
         'Dr. Shankar Mishra',
         'MBBS, MD',
-        'General Medicine',
+        'General physician & pathologist',
         15,
         'Dr. Shankar Mishra is an experienced general physician providing trusted family healthcare in Darbhanga. He specialises in preventive care, chronic disease management, and patient-centred treatment.',
         'https://res.cloudinary.com/w5nagizy/image/upload/v1788728756/Dr.ShankarMishra.png'
@@ -22,7 +22,7 @@ VALUES
         'mahima',
         'Dr. Mahima Mishra',
         'MBBS, MD',
-        'General Medicine',
+        'Obstetrician & gynaecologist',
         10,
         'Dr. Mahima Mishra is a dedicated physician with a focus on holistic patient care. She is known for her compassionate approach and thorough diagnostic practice in Darbhanga.',
         'https://res.cloudinary.com/w5nagizy/image/upload/v1788728744/Dr.MahimaMishra.png'
