@@ -29,3 +29,11 @@ UPDATE clinics SET
     updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- Soft-delete keeps historical appointments and availability intact.
+-- name: DeactivateClinic :one
+UPDATE clinics SET
+    active = false,
+    updated_at = now()
+WHERE id = $1
+RETURNING *;

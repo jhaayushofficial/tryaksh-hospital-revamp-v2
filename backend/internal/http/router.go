@@ -65,10 +65,14 @@ func NewRouter(cfg *config.Config, pool *pgxpool.Pool, logger *slog.Logger, noti
 			r.Get("/doctors", doctorsHandler.ListAll)
 			r.Post("/doctors", doctorsHandler.Create)
 			r.Put("/doctors/{id}", doctorsHandler.Update)
+			// Soft-delete endpoint deactivates a doctor without breaking history
+			r.Delete("/doctors/{id}", doctorsHandler.Delete)
 
 			r.Get("/clinics", clinicsHandler.ListAll)
 			r.Post("/clinics", clinicsHandler.Create)
 			r.Put("/clinics/{id}", clinicsHandler.Update)
+			// Soft-delete endpoint deactivates a clinic without breaking history
+			r.Delete("/clinics/{id}", clinicsHandler.Delete)
 
 			r.Get("/doctor-clinics/{doctor_id}/{clinic_id}", doctorClinicsHandler.Get)
 			r.Post("/doctor-clinics", doctorClinicsHandler.Link)

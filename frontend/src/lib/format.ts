@@ -12,14 +12,15 @@ export function formatDateLong(isoDate: string): string {
   return format(parseISO(isoDate), "EEEE, d MMMM yyyy");
 }
 
-/** Accepts "14:30", "14:30:00" or a timestamp; returns "2:30 pm". */
+/** Accepts "14:30", "14:30:00" or a timestamp; returns "2:30 P.M.". */
 export function formatTime(value: string): string {
   const clock = value.includes("T") ? value.split("T")[1] : value;
   const [hours, minutes] = clock.split(":");
   const h = Number(hours);
   if (Number.isNaN(h)) return value;
 
-  const suffix = h < 12 ? "am" : "pm";
+  // Format with explicit A.M./P.M. suffix on a 12-hour clock
+  const suffix = h < 12 ? "A.M." : "P.M.";
   const display = h % 12 === 0 ? 12 : h % 12;
   return `${display}:${minutes} ${suffix}`;
 }

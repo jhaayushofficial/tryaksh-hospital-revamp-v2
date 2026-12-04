@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Phone } from "lucide-react";
+import { Lock, Phone } from "lucide-react";
 import { CLINIC } from "../lib/clinic";
+import { formatTime } from "../lib/format";
 
 export function Logo({ size = 44 }: { size?: number }) {
   return (
@@ -31,12 +32,14 @@ function OpenNow() {
     return () => clearInterval(tick);
   }, []);
 
-  const time = new Intl.DateTimeFormat("en-IN", {
+  // Read clinic local 24h time first, then convert to 12-hour A.M./P.M.
+  const hhmm = new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
     timeZone: CLINIC.timezone,
   }).format(now);
+  const time = formatTime(hhmm);
 
   return (
     <p className="flex items-center gap-2 text-xs text-navy-mist">
@@ -67,10 +70,18 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-3 sm:gap-5">
           <span className="hidden md:block">
             <OpenNow />
           </span>
+          {/* Staff shortcut placed in the public header only, pointing to /admin */}
+          <Link
+            to="/admin"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-navy-soft px-3 py-2 text-sm font-medium text-navy-mist transition-colors hover:border-white/30 hover:text-white"
+          >
+            <Lock size={14} aria-hidden />
+            <span>Admin</span>
+          </Link>
           <a
             href={CLINIC.phoneHref}
             className="inline-flex items-center gap-2 rounded-lg bg-red px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-deep"

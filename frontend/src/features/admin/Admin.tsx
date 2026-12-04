@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import { Calendar, ClipboardList, Clock, LogOut, MapPin, Users } from "lucide-react";
 import { CLINIC } from "../../lib/clinic";
@@ -42,18 +42,24 @@ function Login({ onSignedIn }: { onSignedIn: () => void }) {
 
         {error && <Alert>{error}</Alert>}
 
-        <Field
-          label="Password"
-          type="password"
-          value={password}
-          autoComplete="current-password"
-          onChange={(event) => setPassword(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && password && submit()}
-        />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (password && !busy) submit();
+          }}
+        >
+          <Field
+            label="Password"
+            type="password"
+            value={password}
+            autoComplete="current-password"
+            onChange={(event) => setPassword(event.target.value)}
+          />
 
-        <Button block loading={busy} disabled={!password} onClick={submit}>
-          Sign in
-        </Button>
+          <Button type="submit" block loading={busy} disabled={!password}>
+            Sign in
+          </Button>
+        </form>
       </Card>
     </div>
   );
@@ -62,6 +68,12 @@ function Login({ onSignedIn }: { onSignedIn: () => void }) {
 export default function Admin() {
   const [signedIn, setSignedIn] = useState(() => Boolean(adminApi.getToken()));
   const navigate = useNavigate();
+
+  // Return to the login screen automatically if a stored token expires.
+  useEffect(() => {
+    adminApi.onUnauthorized(() => setSignedIn(false));
+    return () => adminApi.onUnauthorized(null);
+  }, []);
 
   if (!signedIn) return <Login onSignedIn={() => setSignedIn(true)} />;
 

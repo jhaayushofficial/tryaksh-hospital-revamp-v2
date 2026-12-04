@@ -103,7 +103,29 @@ func (h *Doctors) Update(w http.ResponseWriter, r *http.Request) {
 
 	doctor, err := h.q.UpdateDoctor(ctx, req)
 	if err != nil {
-		if err.Error() == "no rows in result set" {
+		if errors.Is(err, pgx.ErrNoRows) {
+			response.NotFound(w, "doctor not found")
+			return
+		}
+		response.InternalServerError(w, r, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, doctor)
+}
+
+// Delete soft-deletes a doctor by setting active to false.
+func (h *Doctors) Delete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.BadRequest(w, "invalid doctor id")
+		return
+	}
+
+	doctor, err := h.q.DeactivateDoctor(ctx, id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
 			response.NotFound(w, "doctor not found")
 			return
 		}

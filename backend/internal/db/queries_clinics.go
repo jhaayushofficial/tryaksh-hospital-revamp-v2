@@ -215,3 +215,31 @@ func (q *Queries) UpdateClinic(ctx context.Context, arg UpdateClinicParams) (Cli
 	)
 	return i, err
 }
+
+
+// DeactivateClinic soft-deletes a clinic so linked appointments remain intact.
+const deactivateClinic = `-- name: DeactivateClinic :one
+UPDATE clinics SET
+    active = false,
+    updated_at = now()
+WHERE id = $1
+RETURNING id, slug, name, address, directions, phone, maps_url, active, created_at, updated_at
+`
+
+func (q *Queries) DeactivateClinic(ctx context.Context, id uuid.UUID) (Clinic, error) {
+	row := q.db().QueryRow(ctx, deactivateClinic, id)
+	var i Clinic
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Address,
+		&i.Directions,
+		&i.Phone,
+		&i.MapsURL,
+		&i.Active,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
