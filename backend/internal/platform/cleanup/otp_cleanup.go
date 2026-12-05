@@ -9,11 +9,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// otpRetention is how long a verification row is kept after it is created.
-// Codes expire far sooner (OTP_TTL_SECONDS); this only sweeps the rows.
+// otpRetention is how long expired/unverified OTP rows are kept before sweeping.
+// Verified session tokens are kept until their own token_expires_at (30 days) passes.
 const otpRetention = "24 hours"
 
-const deleteExpiredOTPs = `DELETE FROM phone_verifications WHERE created_at < NOW() - INTERVAL '` + otpRetention + `'`
+const deleteExpiredOTPs = `
+DELETE FROM phone_verifications
+WHERE (verified_at IS NULL AND expires_at < NOW() - INTERVAL '` + otpRetention + `')
+   OR (token_expires_at IS NOT NULL AND token_expires_at < NOW())
+   OR (verified_at IS NOT NULL AND token_expires_at IS NULL AND created_at < NOW() - INTERVAL '` + otpRetention + `')`
 
 // StartOTPCleanup deletes expired phone verification rows on a ticker until
 // ctx is cancelled, which happens when the server shuts down.
